@@ -19,6 +19,7 @@ import { dirname, join } from 'path';
 import { createHash } from 'crypto';
 import { runGeneration } from '../scripts/gen-skill-docs';
 import { ALL_HOST_CONFIGS } from '../hosts/index';
+import { canRevokeReads } from './helpers/fs-caps';
 
 const IS_WINDOWS = process.platform === 'win32';
 let root = '';
@@ -199,7 +200,8 @@ describe.skipIf(IS_WINDOWS)('C9: destructive upgrade/spec fences refuse bad path
     const baseline = await snapshot(wd.project);
     for (const c of cases) {
       const script = fence(c.doc === 'upgrade' ? h.upgrade : h.spec, c.marker);
-      for (const kind of c.kinds ?? BAD_VALUES) {
+      // A chmod 0000 directory is still readable for root and DAC-override sandboxes.
+      for (const kind of (c.kinds ?? BAD_VALUES).filter(k => k !== 'unreadable' || canRevokeReads())) {
         const r = await run(wd, script, { ...c.others(wd, h), [c.target]: badValue(wd, kind) });
         const mutating = r.gitCalls.filter(call => !/^rev-parse\b/.test(call));
         const changed = (await snapshot(wd.project)) !== baseline;

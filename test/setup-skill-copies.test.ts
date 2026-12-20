@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { runBashScript } from './helpers/bash-script';
+import { canRevokeWrites } from './helpers/fs-caps';
 
 // C3 (#333): host runtime roots hold real SKILL.md copies. setup records each
 // copy's hash under the state root; an edited copy is saved to a uniquely
@@ -75,7 +76,8 @@ describe.skipIf(process.platform === 'win32')('setup: real-file SKILL.md copies 
     expect(r.stdout).toContain(`removed SKILL.md copies from ${root}: gstack-upgrade/SKILL.md`);
   });
 
-  test('a backup that cannot be written keeps the old tree', () => {
+  // Root and DAC-override sandboxes write through a 0555 directory, so the failure never happens there.
+  test.skipIf(!canRevokeWrites())('a backup that cannot be written keeps the old tree', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gstack-skill-copies-'));
     tmps.push(tmp);
     fs.mkdirSync(path.join(tmp, 'src'));
