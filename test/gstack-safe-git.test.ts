@@ -11,7 +11,15 @@ import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const SCRIPT = path.join(import.meta.dir, '..', 'bin', 'gstack-safe-git');
-const REAL_GIT = Bun.which('git') || 'git';
+// The git binary itself, not a wrapper earlier on PATH: a wrapper that drops
+// repository programs on reads would silence the canaries this file relies on.
+const realGit = (): string => {
+  const onPath = Bun.which('git') || 'git';
+  const execPath = spawnSync(onPath, ['--exec-path'], { encoding: 'utf8', timeout: 10_000 }).stdout?.trim();
+  const inner = execPath ? path.join(execPath, 'git') : '';
+  return inner && fs.existsSync(inner) ? inner : onPath;
+};
+const REAL_GIT = realGit();
 const NODE = Bun.which('node') || process.execPath;
 const PREFIX = ['--no-pager', '--no-lazy-fetch', '--no-replace-objects',
   '-c', 'core.fsmonitor=false', '-c', 'log.showSignature=false', '-c', 'diff.submodule=short'];

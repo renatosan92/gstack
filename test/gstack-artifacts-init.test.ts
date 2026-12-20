@@ -172,8 +172,19 @@ function gitInFixture(argv: string[]) {
   return spawnSync('git', argv, {
     encoding: 'utf-8',
     timeout: 30_000,
-    env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
+    env: fixtureGitEnv(),
   });
+}
+
+// `remote get-url` applies url.<base>.insteadOf, so a rewrite inherited through
+// GIT_CONFIG_COUNT/KEY_n/VALUE_n or GIT_CONFIG_PARAMETERS (some CI and agent
+// sandboxes set one) would report a URL the script never stored.
+function fixtureGitEnv(): Record<string, string> {
+  const env: Record<string, string> = { ...process.env as Record<string, string>, GIT_CONFIG_NOSYSTEM: '1' };
+  for (const key of Object.keys(env)) {
+    if (key === 'GIT_CONFIG_COUNT' || key === 'GIT_CONFIG_PARAMETERS' || /^GIT_CONFIG_(KEY|VALUE)_\d+$/.test(key)) delete env[key];
+  }
+  return env;
 }
 
 function readCalls(file: string): string[] {
